@@ -44,6 +44,7 @@ td{padding:.65rem .6rem;border-bottom:1px solid var(--line);white-space:nowrap}
 .btn.p{background:var(--h1);border-color:var(--h1);color:#fff}.btn:disabled{opacity:.45;cursor:default}
 label{display:block;font-size:.72rem;font-weight:600;color:var(--muted);margin-bottom:.3rem}
 select,input[type=number],textarea{width:100%;max-width:420px;padding:.65rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;margin-bottom:.9rem}
+select:disabled{opacity:.45}
 textarea{max-width:none;font:13px/1.5 ui-monospace,Consolas,monospace;min-height:280px;resize:vertical;background:var(--bg)}
 .g2{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:1rem;align-items:start}
 .row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
@@ -57,9 +58,15 @@ ul{padding-left:1.1rem;margin:.4rem 0;color:var(--muted)}li{margin:.25rem 0}
 code{background:var(--soft);padding:.05rem .35rem;border-radius:5px;font-size:.85em}
 .ge{stroke:var(--line);fill:none;stroke-width:2}.ge.on{stroke:var(--acc);stroke-width:4}
 .gn{fill:var(--card);stroke:var(--line);stroke-width:3}.gn.on{stroke:var(--acc)}
+.ae{stroke:var(--line);stroke-width:2}.ae.on{stroke:var(--acc);stroke-width:5}
+.gv{fill:var(--h1);stroke:var(--line);stroke-width:2}.gv.on{fill:var(--acc);stroke:var(--acc)}
 svg text{fill:var(--ink);font:600 13px Inter,system-ui,sans-serif;text-anchor:middle}svg .m{fill:var(--muted);font-weight:400;font-size:11px}
+svg text.wt{fill:#fff;font-size:11px;font-weight:800}svg text.wt.on{fill:var(--onacc)}
+svg text.ew{font-size:11px;stroke:var(--card);stroke-width:4;paint-order:stroke}
+.asv{background:var(--bg);border-radius:14px;border:1px solid var(--line)}
 .sm td,.sm th{position:static;background:none;color:var(--ink);border-bottom:1px solid var(--line);padding:.5rem}
 .sm th{color:var(--muted)}.sm{min-width:0}
+.xs{overflow-x:auto;margin-top:1rem}
 @media (max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
 @media (max-width:820px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap}aside h4{display:none}.nv{width:auto}main{padding:1rem}}
 </style>
@@ -74,6 +81,7 @@ svg text{fill:var(--ink);font:600 13px Inter,system-ui,sans-serif;text-anchor:mi
 <button class="nv" data-go="orden">Ordenamiento</button>
 <button class="nv" data-go="busqueda">Búsqueda</button>
 <button class="nv" data-go="grafo">Análisis de grafo</button>
+<button class="nv" data-go="agencias">Red de agencias</button>
 </aside>
 <main>
 <div class="note" id="banner"><span id="bannerTxt"></span> <input type="file" id="csvIn" accept=".csv" aria-label="Cargar CSV"></div>
@@ -122,6 +130,18 @@ svg text{fill:var(--ink);font:600 13px Inter,system-ui,sans-serif;text-anchor:mi
 <label for="gd">Grado de destino</label><select id="gd"></select><button class="btn p" id="gg">Calcular ruta de menor riesgo</button>
 <div class="note" id="gres"></div><svg id="gsvg" viewBox="0 0 690 210" width="100%" role="img" aria-label="Grafo de grados crediticios"></svg></div>
 </section>
+
+<section class="mod" id="m-agencias">
+<div class="hero"><small>SEMANAS 13 · 14 · 15</small><h1>Red de agencias financieras</h1><p>Cada motivo de préstamo se atiende en una agencia. Calcula rutas mínimas, árboles de expansión y búsqueda heurística sobre la red (peso = costo operativo en km).</p></div>
+<div class="g2"><div class="card"><svg id="asvg" class="asv" viewBox="0 0 640 340" width="100%" role="img" aria-label="Red de agencias financieras"></svg>
+<div class="xs" id="agdet"></div></div>
+<div class="card"><h2>Algoritmo</h2><p class="hint">Elige qué calcular sobre la red.</p>
+<label for="aalg">Algoritmo</label><select id="aalg"><option value="dijkstra">Dijkstra · ruta mínima (Sem. 13)</option><option value="floyd">Floyd-Warshall · todas las rutas (Sem. 13)</option><option value="prim">Prim · árbol de expansión mínima (Sem. 14)</option><option value="kruskal">Kruskal · árbol de expansión mínima (Sem. 14)</option><option value="astar">A* · búsqueda heurística (Sem. 15)</option></select>
+<label for="aorg">Agencia de origen</label><select id="aorg"></select>
+<label for="adst">Agencia de destino</label><select id="adst"></select>
+<button class="btn p" id="ago">Ejecutar algoritmo</button>
+<div class="note" id="agres">Elige un algoritmo y pulsa ejecutar. Los números bajo cada agencia son las solicitudes del dataset cargado.</div></div></div>
+</section>
 </main>
 </div>
 
@@ -160,7 +180,7 @@ function renderAll(){
   var n=rows.length,tot=0,rs=0,rc=0,df=0;
   rows.forEach(function(r){tot+=r.amt||0;if(r.rate!==null){rs+=r.rate;rc++}if(r.st)df++});
   $('kpis').innerHTML=[['PRÉSTAMOS',n.toLocaleString('en-US'),'registros en el dataset',''],['MONTO TOTAL','$'+(tot/1e6).toFixed(1)+'M',money(tot),''],['TASA PROMEDIO',(rs/rc).toFixed(1)+'%','interés anual',''],['TASA DE DEFAULT',(df/n*100).toFixed(1)+'%','préstamos incumplidos','r']].map(function(k){return '<div class="kpi '+k[3]+'"><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div>'}).join('');
-  renderTable();drawGraph();
+  renderTable();drawGraph();drawAg();
 }
 function renderTable(){
   $('thr').innerHTML=COLS.map(function(c){return '<th>'+c[1]+(c[0]===sKey?(sDir>0?' ↑':' ↓'):'')+'</th>'}).join('');
@@ -212,7 +232,7 @@ $('sgo').onclick=function(){
   $('sres').innerHTML=s.r?'<b>'+nm+':</b> encontrado el registro #'+s.r.i+' (edad '+s.r.age+', ingreso '+money(s.r.inc)+', monto '+money(s.r.amt)+', grado '+s.r.grade+') con '+s.c.toLocaleString('en-US')+' comparaciones en '+ms+' ms.':'<b>'+nm+':</b> no existe ese valor ('+s.c.toLocaleString('en-US')+' comparaciones, '+ms+' ms).';
 };
 
-/* Grafo */
+/* Grafo de grados */
 function buildGraph(){
   var all=0,ac=0;rows.forEach(function(r){if(r.rate!==null){all+=r.rate;ac++}});
   gstat=G.map(function(g){var n=0,s=0,c=0;rows.forEach(function(r){if(r.grade===g){n++;if(r.rate!==null){s+=r.rate;c++}}});return {g:g,n:n,rate:c?s/c:all/ac,real:c>0}});
@@ -238,6 +258,95 @@ function drawGraph(){
   $('gres').innerHTML='Ruta de menor riesgo hasta <b>'+G[t]+'</b>: <b>'+path.map(function(i){return G[i]}).join(' → ')+'</b> con un costo total de <b>'+r.d[t].toFixed(2)+'</b>.'+(gstat.some(function(g){return !g.real})?' Los grados sin datos usan la tasa media global.':'');
 }
 $('gg').onclick=drawGraph;
+
+/* Semanas 13, 14 y 15: red de agencias */
+var AG={
+A_Central:{A_Norte:4.5,A_Sur:6.0,A_Este:3.2},
+A_Norte:{A_Central:4.5,A_Oeste:5.1,A_Empresarial:7.4},
+A_Sur:{A_Central:6.0,A_Este:2.8,A_Oeste:4.0},
+A_Este:{A_Central:3.2,A_Sur:2.8,A_Empresarial:5.5},
+A_Oeste:{A_Norte:5.1,A_Sur:4.0,A_Empresarial:6.2},
+A_Empresarial:{A_Norte:7.4,A_Este:5.5,A_Oeste:6.2}};
+var COORD={A_Central:[0,0],A_Norte:[0,4.2],A_Sur:[0,-5],A_Este:[3,-1],A_Oeste:[-3.5,-1.5],A_Empresarial:[7,1.5]};
+var MAPA={PERSONAL:'A_Central',EDUCATION:'A_Norte',MEDICAL:'A_Sur',HOMEIMPROVEMENT:'A_Este',DEBTCONSOLIDATION:'A_Oeste',VENTURE:'A_Empresarial'};
+var NODOS=Object.keys(AG);
+var CPLX={dijkstra:'O((V+E) log V)',floyd:'O(V³)',prim:'O(E log V)',kruskal:'O(E log E)',astar:'O(E log V)'};
+var nom=function(n){return n.replace('A_','')};
+function aristas(){var o=[],v={};NODOS.forEach(function(u){Object.keys(AG[u]).forEach(function(w){var k=[u,w].sort().join('|');if(!v[k]){v[k]=1;o.push([u,w,AG[u][w]])}})});return o}
+function keyOf(a,b){return [a,b].sort().join('|')}
+function drawAg(onE,onN){
+  onE=onE||{};onN=onN||{};
+  var P=function(n){return [230+COORD[n][0]*50,140-COORD[n][1]*24]},cnt={},s='';
+  rows.forEach(function(r){var a=MAPA[r.intent];if(a)cnt[a]=(cnt[a]||0)+1});
+  aristas().forEach(function(e){var a=P(e[0]),b=P(e[1]);
+    s+='<line class="ae'+(onE[keyOf(e[0],e[1])]?' on':'')+'" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'"/><text class="ew" x="'+(a[0]+b[0])/2+'" y="'+((a[1]+b[1])/2+4)+'">'+e[2]+'</text>'});
+  NODOS.forEach(function(n){var p=P(n),o=onN[n]?' on':'';
+    s+='<circle class="gv'+o+'" cx="'+p[0]+'" cy="'+p[1]+'" r="28"/><text class="wt'+o+'" x="'+p[0]+'" y="'+(p[1]+4)+'">'+nom(n)+'</text><text class="m" x="'+p[0]+'" y="'+(p[1]+44)+'">'+Object.keys(MAPA).filter(function(k){return MAPA[k]===n})[0]+'</text><text class="m" x="'+p[0]+'" y="'+(p[1]+57)+'">'+(cnt[n]||0).toLocaleString('en-US')+' solic.</text>'});
+  $('asvg').innerHTML=s;
+}
+function dijkstraAg(ini){
+  var d={},p={},q=[[0,ini]];NODOS.forEach(function(n){d[n]=Infinity;p[n]=null});d[ini]=0;
+  while(q.length){q.sort(function(a,b){return a[0]-b[0]});var t=q.shift(),da=t[0],u=t[1];if(da>d[u])continue;
+    Object.keys(AG[u]).forEach(function(v){var w=AG[u][v];if(da+w<d[v]){d[v]=da+w;p[v]=u;q.push([d[v],v])}})}
+  return {d:d,p:p}}
+function camino(p,fin){var r=[],a=fin;while(a!==null){r.push(a);a=p[a]}return r.reverse()}
+function floydAg(){
+  var m={};NODOS.forEach(function(i){m[i]={};NODOS.forEach(function(j){m[i][j]=i===j?0:(AG[i][j]===undefined?Infinity:AG[i][j])})});
+  NODOS.forEach(function(k){NODOS.forEach(function(i){NODOS.forEach(function(j){if(m[i][k]+m[k][j]<m[i][j])m[i][j]=m[i][k]+m[k][j]})})});
+  return m}
+function primAg(ini){
+  var vis={},mst=[],tot=0,n=1,q=Object.keys(AG[ini]).map(function(v){return [AG[ini][v],ini,v]});vis[ini]=1;
+  while(q.length&&n<NODOS.length){q.sort(function(a,b){return a[0]-b[0]});var e=q.shift();if(vis[e[2]])continue;
+    vis[e[2]]=1;n++;mst.push([e[1],e[2],e[0]]);tot+=e[0];
+    Object.keys(AG[e[2]]).forEach(function(x){if(!vis[x])q.push([AG[e[2]][x],e[2],x])})}
+  return {mst:mst,tot:tot}}
+function kruskalAg(){
+  var ar=aristas().map(function(e){return [e[2],e[0],e[1]]}).sort(function(a,b){return a[0]-b[0]}),pa={},mst=[],tot=0;
+  NODOS.forEach(function(n){pa[n]=n});
+  var find=function(x){return pa[x]===x?x:(pa[x]=find(pa[x]))};
+  ar.forEach(function(e){var a=find(e[1]),b=find(e[2]);if(a!==b){pa[a]=b;mst.push([e[1],e[2],e[0]]);tot+=e[0]}});
+  return {mst:mst,tot:tot}}
+function astarAg(ini,fin){
+  var h=function(n){return Math.hypot(COORD[fin][0]-COORD[n][0],COORD[fin][1]-COORD[n][1])},gs={},q=[[h(ini),0,ini,[ini]]],exp=0;
+  NODOS.forEach(function(n){gs[n]=Infinity});gs[ini]=0;
+  while(q.length){q.sort(function(a,b){return a[0]-b[0]});var t=q.shift(),ga=t[1],u=t[2],cam=t[3];exp++;
+    if(u===fin)return {cam:cam,costo:ga,exp:exp};if(ga>gs[u])continue;
+    Object.keys(AG[u]).forEach(function(v){var tg=ga+AG[u][v];if(tg<gs[v]){gs[v]=tg;q.push([tg+h(v),tg,v,cam.concat(v)])}})}
+  return {cam:null,costo:Infinity,exp:exp}}
+function tabla(cab,filas){return '<table class="sm"><thead><tr>'+cab.map(function(c){return '<th>'+c+'</th>'}).join('')+'</tr></thead><tbody>'+filas.map(function(f){return '<tr>'+f.map(function(c){return '<td>'+c+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>'}
+function rutaMarcas(r){var e={},n={};r.forEach(function(x,i){n[x]=1;if(i)e[keyOf(r[i-1],x)]=1});return [e,n]}
+function selAg(){
+  var a=$('aalg').value;
+  $('aorg').disabled=(a==='floyd'||a==='kruskal');
+  $('adst').disabled=!(a==='dijkstra'||a==='astar');
+}
+(function(){var o=NODOS.map(function(n){return '<option value="'+n+'">'+nom(n)+'</option>'}).join('');
+  $('aorg').innerHTML=o;$('adst').innerHTML=o;$('aorg').value='A_Central';$('adst').value='A_Empresarial';selAg()})();
+$('aalg').onchange=selAg;
+$('ago').onclick=function(){
+  var a=$('aalg').value,o=$('aorg').value,d=$('adst').value,t0=performance.now(),txt='',det='',eo={},no={},t,r,m;
+  if(a==='dijkstra'){
+    r=dijkstraAg(o);t=performance.now()-t0;var ru=camino(r.p,d);m=rutaMarcas(ru);eo=m[0];no=m[1];
+    txt='Ruta mínima: <b>'+ru.map(nom).join(' → ')+'</b> con un costo de <b>'+r.d[d].toFixed(1)+' km</b>.';
+    det='<h2>Distancias desde '+nom(o)+'</h2>'+tabla(['Agencia','Distancia (km)'],NODOS.map(function(n){return [nom(n),r.d[n].toFixed(1)]}));
+  }else if(a==='floyd'){
+    r=floydAg();t=performance.now()-t0;
+    txt='Matriz de rutas mínimas globales ('+NODOS.length+'×'+NODOS.length+') calculada.';
+    det='<h2>Matriz de rutas mínimas (km)</h2>'+tabla([''].concat(NODOS.map(nom)),NODOS.map(function(i){return ['<b>'+nom(i)+'</b>'].concat(NODOS.map(function(j){return r[i][j].toFixed(1)}))}));
+  }else if(a==='prim'||a==='kruskal'){
+    r=a==='prim'?primAg(o):kruskalAg();t=performance.now()-t0;
+    r.mst.forEach(function(e){eo[keyOf(e[0],e[1])]=1;no[e[0]]=1;no[e[1]]=1});
+    txt='Árbol de expansión mínima ('+(a==='prim'?'Prim desde '+nom(o):'Kruskal')+'): costo total de infraestructura <b>'+r.tot.toFixed(1)+' km</b>.';
+    det='<h2>Enlaces del árbol</h2>'+tabla(['Enlace','Costo (km)'],r.mst.map(function(e){return [nom(e[0])+' ↔ '+nom(e[1]),e[2].toFixed(1)]}));
+  }else{
+    r=astarAg(o,d);t=performance.now()-t0;
+    if(!r.cam){$('agres').textContent='No hay ruta entre esas agencias.';return}
+    m=rutaMarcas(r.cam);eo=m[0];no=m[1];
+    txt='Ruta óptima A*: <b>'+r.cam.map(nom).join(' → ')+'</b> con un costo de <b>'+r.costo.toFixed(1)+' km</b>. Nodos expandidos: '+r.exp+'.';
+  }
+  drawAg(eo,no);$('agdet').innerHTML=det;
+  $('agres').innerHTML=txt+'<br>Tiempo: '+(t/1000).toFixed(8)+' s · Complejidad: '+CPLX[a];
+};
 
 /* Analizador */
 var EX={
